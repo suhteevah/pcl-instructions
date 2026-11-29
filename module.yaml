@@ -1,0 +1,130 @@
+# The one manifest for both halves of instructions: the Go process in main.go and
+# the browser bundle under ui/.
+#
+# `prusa-connect module add` reads it out of the release, writes one
+# declaration, and copies it into the bundle directory it installs, because
+# that is where the host reads the ui block from. The digest covers it there,
+# so the manifest the host reads is the one the install recorded.
+#
+# The namespace is absent on purpose. The host derives it from the repository
+# address the operator installed, so no module can name another module's
+# address. For this module that is com.github.aux.suhteevah.pcl-instructions.
+
+name: instructions
+# The kind the one instance is declared under. It offers the service runtime,
+# which is what a module with a process needs. The browser half is declared
+# beside it, as `service.assets`.
+kind: sink
+version: 0.1.1
+# The licence this module is released under. The marketplace shows it and
+# refuses a release without one. An SPDX identifier is the usual form.
+license: MIT
+# What a marketplace card prints beside the name: the title a person reads,
+# one sentence about this module, and who answers for it. The install copies
+# them into the declaration, so `GET /api/v1/resources` carries them for an
+# installed module. Write your own sentence here, a title if the name alone reads badly, and your name or
+# your team's beside it.
+title: Instructions
+summary: Reads the PDFs kept in Parts, in the browser, and remembers where each person stopped.
+codeowner: suhteevah
+# The module wire major the process half speaks.
+contract_major: 1
+# Where the fragment describing the routes is, inside this repository.
+openapi: openapi.json
+
+# What this module cannot run without: a core that reads needs.database, and
+# the wire method it calls other modules' routes with.
+require:
+  core: ">=0.0.1-alpha.7"
+  core-routes.call: "*"
+# Parts holds the PDFs. It is suggested, never required: without it the page
+# says so and nothing else breaks.
+suggest:
+  com.github.aux.prusa3d.parts: "Holds the PDFs this module reads"
+# The modules this one calls through routes.call.
+calls:
+  - com.github.aux.prusa3d.parts
+# A database of its own for each person's reading position.
+needs:
+  database: true
+# The platforms the release ships a binary for, each a GOOS_GOARCH pair. Drop
+# the ones you do not build, and add the ones you do.
+platforms:
+  - linux_amd64
+  - linux_arm64
+  - darwin_arm64
+  - windows_amd64
+
+# Every setting this module reads, each with its type, its default and one
+# sentence saying what it controls. The host applies every default, writes the
+# `config:` block of the instance over it key by key, and sends the result on
+# plugin.configure before the first request arrives. A key not named here is
+# refused before the process starts, and nothing in main.go reads an
+# environment variable, so this list is where an operator finds every knob.
+#
+# An operator who wants another line writes:
+#
+#   resources:
+#     sink:
+#       instructions:
+#         config:
+#           message: Ready.
+options:
+  - key: message
+    type: string
+    default: "Instructions is serving."
+    summary: The line GET /instructions answers with.
+  - key: debug
+    type: bool
+    default: "false"
+    summary: Puts the module's process log at debug level. The browser's own verbose lines have a separate toggle, ?debug=1.
+
+# The memory in MiB the server may budget for the process, children included.
+# needs:
+#   memory_mib: 256
+
+# The actions this module may take as itself are a request rather than a grant.
+# Add them here and the operator reads them before `module add -approve` writes
+# them into the declaration and grants this module what they name. There is no
+# entry below, because this module acts
+# only for the person the host authorized and does nothing of its own: no poll,
+# no sync loop, no background work. Write one line per permission saying what it
+# lets this module do.
+#
+# permissions:
+#   # read the fleet and the event stream, so the page can list devices
+#   - observe
+# events:
+#   changed: instructions.changed
+
+ui:
+  # The built bundle's entry, relative to the bundle root. The host serves it
+  # at /api/v1/modules/com.github.aux.suhteevah.pcl-instructions/ui/ui/index.js.
+  entry: ui/index.js
+  # The range of @prusa/connect-ui this bundle was built against. The app
+  # refuses a bundle its own version falls outside of.
+  library: ">=0.1.0 <1.0.0"
+  contributes:
+    # The whole of what this bundle may register. A registration the block
+    # does not declare is refused at run time and the app drops this module.
+    # Every entry here has one `host.register` call behind it in
+    # ui/src/index.ts, and the generator wrote the pair from one answer.
+    pages:
+      - path: instructions
+        title: Instructions
+        icon: clipboard-list
+    cards:
+      - id: continue
+        title: Continue reading
+        description: The instructions a person was last reading, to open where they stopped.
+        icon: clipboard-list
+        size: {w: 4, h: 4}
+        least: {w: 2, h: 2}
+        settings:
+          - key: count
+            kind: number
+            label: How many instructions
+            min: 1
+            max: 10
+            step: 1
+            default: 5

@@ -1,0 +1,13 @@
+# What a build writes. It is made again from the files beside it, so it is
+# never committed.
+/ui/node_modules/
+/ui/dist/
+
+# Local-only tooling and logs.
+/.superpowers/
+/install.log
+/client/node_modules/
+/client/dist/
+
+# Working notes kept outside the public tree.
+/docs/superpowers/

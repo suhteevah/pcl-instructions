@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: MIT
+
+import config from '@prusa/frontend-standards/prettier';
+
+export default { ...config, tailwindStylesheet: './src/styles.css' };

@@ -1,0 +1,15 @@
+# This package alone, like ui/: without this file pnpm walks upwards and joins
+# whatever workspace it finds above the module.
+packages:
+  - .
+
+savePrefix: ''
+verifyDepsBeforeRun: error
+enableGlobalVirtualStore: false
+
+# @prusa/connect comes from the checkout this module was written from, linked,
+# the way ui/ has it. Delete this block once the package is on npm.
+overrides:
+  '@prusa/connect': 'link:../../prusa-connect/packages/typescript'
+
+autoInstallPeers: false

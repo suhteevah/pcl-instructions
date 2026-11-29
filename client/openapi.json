@@ -1,0 +1,443 @@
+{
+  "components": {
+    "parameters": {
+      "PartId": {
+        "name": "part_id",
+        "in": "path",
+        "required": true,
+        "description": "The part's number in Parts.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "FileName": {
+        "name": "file_name",
+        "in": "path",
+        "required": true,
+        "description": "The file's name, path-escaped. When the part's newest version holds two files of one name it is \u003cupload\u003e/\u003cfile name\u003e, and the slash is sent as %2F.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "Refused": {
+        "description": "The module refused the request. The codes are instructions/INVALID (422, fix the request), instructions/NOT_FOUND (404), instructions/PARTS_UNAVAILABLE (503, retryable: the Parts module is not installed, not running, refusing this person or failing), instructions/NO_PRINCIPAL (401, the host named no person) and instructions/STORE_FAILED (500, retryable: the database could not answer).",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Refusal"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Refusal": {
+        "type": "object",
+        "description": "One refusal, as RFC 9457 names it. The client SDK reads this shape: code reaches ApiError.code and detail reaches ApiError.message.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "about:blank, because this module publishes no page per code."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status, repeated in the body."
+          },
+          "code": {
+            "type": "string",
+            "description": "The module's own code. It is outside the core's registry, so it starts with the module's short name.",
+            "enum": [
+              "instructions/INVALID",
+              "instructions/NOT_FOUND",
+              "instructions/NO_PRINCIPAL",
+              "instructions/PARTS_UNAVAILABLE",
+              "instructions/STORE_FAILED"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "What went wrong, in one English phrase that never varies."
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong this time."
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What the code fills in."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Whether sending the same request again could work."
+          }
+        },
+        "required": [
+          "type",
+          "status",
+          "code",
+          "title",
+          "detail",
+          "params",
+          "retryable"
+        ]
+      },
+      "PositionInput": {
+        "type": "object",
+        "description": "Where the caller stopped.",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The page, from 1."
+          },
+          "page_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many pages the file has. The page is at most this."
+          },
+          "zoom": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 8,
+            "description": "The zoom, as a factor of the page's natural size. Absent for the viewer's own fit."
+          }
+        },
+        "required": [
+          "page",
+          "page_count"
+        ]
+      },
+      "Position": {
+        "type": "object",
+        "description": "One place, as kept.",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "description": "The page, from 1."
+          },
+          "page_count": {
+            "type": "integer",
+            "description": "How many pages the file had."
+          },
+          "zoom": {
+            "type": "number",
+            "description": "The zoom, when one was saved."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was saved."
+          }
+        },
+        "required": [
+          "page",
+          "page_count",
+          "updated_at"
+        ]
+      },
+      "Document": {
+        "type": "object",
+        "description": "One PDF of a part's newest version.",
+        "properties": {
+          "part_id": {
+            "type": "integer",
+            "description": "The part's number in Parts."
+          },
+          "part_name": {
+            "type": "string",
+            "description": "The part's name."
+          },
+          "folder_path": {
+            "type": "string",
+            "description": "The part's folder from the top, \"A / B / C\". Empty for the top."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version the file belongs to."
+          },
+          "file_name": {
+            "type": "string",
+            "description": "The file's name, or \u003cupload\u003e/\u003cfile name\u003e when the version holds two of one name. It is the key of a position."
+          },
+          "storage": {
+            "type": "string",
+            "description": "Which storage Parts keeps the file in."
+          },
+          "path": {
+            "type": "string",
+            "description": "The file's path in that storage."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "sha256": {
+            "type": "string",
+            "description": "The file's SHA-256, hex."
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position"
+          }
+        },
+        "required": [
+          "part_id",
+          "part_name",
+          "folder_path",
+          "version",
+          "file_name",
+          "storage",
+          "path",
+          "size",
+          "sha256"
+        ]
+      },
+      "Documents": {
+        "type": "object",
+        "description": "A page of documents.",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            },
+            "description": "In folder, part and file order."
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many documents match in all."
+          },
+          "next": {
+            "type": "integer",
+            "description": "The offset of the next page. Absent on the last."
+          }
+        },
+        "required": [
+          "documents",
+          "total"
+        ]
+      },
+      "RecentPosition": {
+        "type": "object",
+        "description": "One of the caller's places, with where it is.",
+        "properties": {
+          "part_id": {
+            "type": "integer",
+            "description": "The part's number in Parts."
+          },
+          "file_name": {
+            "type": "string",
+            "description": "The file's key, as in Document."
+          },
+          "page": {
+            "type": "integer",
+            "description": "The page, from 1."
+          },
+          "page_count": {
+            "type": "integer",
+            "description": "How many pages the file had."
+          },
+          "zoom": {
+            "type": "number",
+            "description": "The zoom, when one was saved."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was saved."
+          },
+          "part_name": {
+            "type": "string",
+            "description": "The part's name."
+          },
+          "folder_path": {
+            "type": "string",
+            "description": "The part's folder from the top."
+          }
+        },
+        "required": [
+          "part_id",
+          "file_name",
+          "page",
+          "page_count",
+          "updated_at",
+          "part_name",
+          "folder_path"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "instructions",
+    "version": "0.1.1",
+    "description": "The routes instructions serves. Every path is relative to the mount the host assigns, and the host serves this document rebased under it at \u003cmount\u003e/openapi.json. Every answer is JSON with snake_case fields and RFC 3339 times; a refusal is application/problem+json. The index of documents is shared by everyone. A reading position belongs to the person who saved it, and no route returns another person's."
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/modules/com.github.aux.suhteevah.pcl-instructions/documents": {
+      "get": {
+        "operationId": "list-documents",
+        "summary": "The PDFs of the catalogue, with the caller's places",
+        "description": "Brings the module's index of PDFs in step with the Parts catalogue as the caller sees it, then lists the index: the PDFs of each part's newest version, in folder, part and file order. Each carries the caller's reading position when they have one. Callers of one person that arrive together share one sync. Parts has no per-person visibility today, so the index is the same for everyone and only the positions differ. Without the Parts module the answer is instructions/PARTS_UNAVAILABLE. A limit over 100, or an offset or limit that is not a whole number, is refused with instructions/INVALID. The host takes view_resource on the module's instance before this is called.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Text the part name, folder path or file name contains, ignoring case.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "How many documents to skip. Default 0.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many documents at most. Default 50, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of documents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Documents"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      }
+    },
+    "/api/v1/modules/com.github.aux.suhteevah.pcl-instructions/positions": {
+      "get": {
+        "operationId": "list-positions",
+        "summary": "The caller's latest places",
+        "description": "The caller's most recently updated reading positions, newest first, each with the part's name and folder. A position whose document has left the index is left out, so a listing may hold fewer than the limit. A limit over 10, or one that is not a whole number, is refused with instructions/INVALID. The host takes view_resource on the module's instance before this is called.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many positions at most. Default 5, at most 10.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's latest places.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "positions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RecentPosition"
+                      },
+                      "description": "Newest first."
+                    }
+                  },
+                  "required": [
+                    "positions"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      }
+    },
+    "/api/v1/modules/com.github.aux.suhteevah.pcl-instructions/positions/{part_id}/{file_name}": {
+      "put": {
+        "operationId": "put-position",
+        "summary": "Save the caller's place in a file",
+        "description": "Keeps where the caller stopped in one file of one part, replacing the place they had there. Only the caller's own place is written. A page below 1 or past page_count, a page_count below 1, a zoom outside 0.25 to 8, a part_id that is not a number, a body that is not {page, page_count, zoom?} or one with another field is refused with instructions/INVALID. The host takes operate_resource on the module's instance before this is called.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PartId"
+          },
+          {
+            "$ref": "#/components/parameters/FileName"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The place as it was kept.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Position"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete-position",
+        "summary": "Forget the caller's place in a file",
+        "description": "Forgets the caller's place in one file of one part. A place the caller does not have is refused with instructions/NOT_FOUND, which is also what another person's place answers: it is never revealed. The host takes operate_resource on the module's instance before this is called.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PartId"
+          },
+          {
+            "$ref": "#/components/parameters/FileName"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The place is forgotten."
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      }
+    }
+  }
+}
