@@ -1,0 +1,3 @@
+# An applied migration is checked byte for byte by the host, so its line
+# endings never change with the checkout.
+migrations/** text eol=lf

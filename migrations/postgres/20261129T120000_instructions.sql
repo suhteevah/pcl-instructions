@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: Apache-2.0
 
 -- Each person's reading position in a PDF, and the index of the PDFs Parts
 -- holds. A time is an RFC 3339 text in UTC. No PDF bytes are ever stored.

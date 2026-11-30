@@ -72,7 +72,7 @@ import (
 // manifest's, and the host holds the two to each other.
 const (
 	name    = "instructions"
-	release = extension.Version("0.1.1")
+	release = extension.Version("0.1.2")
 )
 
 // defaultMessage is the line the route answers with when the operator sets

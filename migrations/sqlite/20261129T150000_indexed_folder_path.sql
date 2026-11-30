@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: MIT
+-- SPDX-License-Identifier: Apache-2.0
 
 -- The folder path an indexed part was last read under. Renaming or moving a
 -- folder does not change the parts in it, so the index compares this with the

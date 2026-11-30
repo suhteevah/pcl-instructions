@@ -1,6 +1,6 @@
 {
   "name": "instructions-client",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A typed client for the routes of module com.github.aux.suhteevah.pcl-instructions, generated from its OpenAPI fragment. It binds onto a @prusa/connect client.",
   "type": "module",
   "sideEffects": false,

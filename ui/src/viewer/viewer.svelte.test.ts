@@ -103,6 +103,119 @@ const swipe = (from: number, to: number) => {
   el.dispatchEvent(touch('pointerup', to, 304));
 };
 
+// One finger of a pinch: a touch pointer of its own id.
+const finger = (type: string, id: number, x: number, y: number) =>
+  new PointerEvent(type, {
+    pointerId: id,
+    pointerType: 'touch',
+    isPrimary: id === 1,
+    clientX: x,
+    clientY: y,
+    bubbles: true,
+    cancelable: true,
+  });
+
+const frame = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      resolve();
+    });
+  });
+
+const pagesOf = (): HTMLElement[] => [
+  ...document.querySelectorAll<HTMLElement>('[data-part="viewer-page"]'),
+];
+
+const currentPage = (): HTMLElement => {
+  const el = document.querySelector<HTMLElement>(
+    '[data-part="viewer-page"]:not(.hidden)',
+  );
+  if (!el) throw new Error('no current page');
+
+  return el;
+};
+
+const wrapper = (): HTMLElement => {
+  const el = document.querySelector<HTMLElement>('[data-part="viewer-pages"]');
+  if (!el) throw new Error('no page wrapper');
+
+  return el;
+};
+
+/**
+ * Two fingers spread from `spread` px apart to twice that around `mid`, in
+ * `steps` moves with `pause` ms between them; `during` runs after each move.
+ * Answers a function that lifts both fingers.
+ */
+const pinchOut = async (
+  mid: { x: number; y: number },
+  {
+    spread = 200,
+    steps = 4,
+    pause = 0,
+    during,
+  }: {
+    spread?: number;
+    steps?: number;
+    pause?: number;
+    during?: () => void;
+  } = {},
+) => {
+  const el = stage();
+  const half = spread / 2;
+  el.dispatchEvent(finger('pointerdown', 1, mid.x - half, mid.y));
+  el.dispatchEvent(finger('pointerdown', 2, mid.x + half, mid.y));
+  for (let step = 1; step <= steps; step += 1) {
+    const now = half + (half * step) / steps;
+    el.dispatchEvent(finger('pointermove', 1, mid.x - now, mid.y));
+    el.dispatchEvent(finger('pointermove', 2, mid.x + now, mid.y));
+    await frame();
+    if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
+    during?.();
+  }
+
+  return () => {
+    el.dispatchEvent(finger('pointerup', 1, mid.x - spread, mid.y));
+    el.dispatchEvent(finger('pointerup', 2, mid.x + spread, mid.y));
+  };
+};
+
+/** Counts the sizes pdf.js gives the viewer's canvases: one per render. */
+const countRenders = () => {
+  const own = Object.getOwnPropertyDescriptor(
+    HTMLCanvasElement.prototype,
+    'width',
+  );
+  if (!own) throw new Error('no canvas width');
+  const { get, set } = own as {
+    get: (this: HTMLCanvasElement) => number;
+    set: (this: HTMLCanvasElement, value: number) => void;
+  };
+  const counts = new Map<number, number>();
+  Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
+    configurable: true,
+    get(this: HTMLCanvasElement) {
+      return get.call(this);
+    },
+    set(this: HTMLCanvasElement, value: number) {
+      const at = this.closest<HTMLElement>('[data-part="viewer-page"]');
+      if (at && value > 0) {
+        const n = Number(at.dataset.page);
+        counts.set(n, (counts.get(n) ?? 0) + 1);
+      }
+      set.call(this, value);
+    },
+  });
+
+  return {
+    counts,
+    total: () => [...counts.values()].reduce((a, b) => a + b, 0),
+    restore: () => {
+      Object.defineProperty(HTMLCanvasElement.prototype, 'width', own);
+    },
+  };
+};
+
 afterEach(() => {
   localStorage.removeItem(localKey(5, 'hook-assembly.pdf'));
 });
@@ -360,6 +473,137 @@ describe('viewer', () => {
     } finally {
       room.remove();
     }
+  });
+
+  it('pinch does not change layout or scroll until fingers lift', async () => {
+    await open();
+    await expect.poll(rendered).toEqual([1, 2]);
+    const el = stage();
+    const scroller = document.scrollingElement ?? document.documentElement;
+    const widths = pagesOf().map((p) => p.style.width);
+    const top = scroller.scrollTop;
+    const left = el.scrollLeft;
+
+    const lift = await pinchOut(
+      { x: 640, y: 450 },
+      {
+        steps: 5,
+        during: () => {
+          expect(el.dataset.zoom).toBe('1');
+          expect(pagesOf().map((p) => p.style.width)).toEqual(widths);
+          expect(wrapper().style.transform).toContain('scale(');
+          expect(scroller.scrollTop).toBe(top);
+          expect(el.scrollLeft).toBe(left);
+        },
+      },
+    );
+    lift();
+
+    await expect.poll(() => el.dataset.zoom).toBe('2');
+    expect(wrapper().style.transform).toBe('');
+  });
+
+  it('pinch commits zoom once on lift and keeps the focus point', async () => {
+    await open();
+    await expect.poll(rendered).toEqual([1, 2]);
+    const mid = { x: 640, y: 450 };
+    const before = currentPage().getBoundingClientRect();
+    const q = { x: mid.x - before.left, y: mid.y - before.top };
+
+    const lift = await pinchOut(mid);
+    lift();
+
+    await expect.poll(() => stage().dataset.zoom).toBe('2');
+    await frame();
+    await frame();
+    const after = currentPage().getBoundingClientRect();
+    const k = after.width / before.width;
+    expect(k).toBeCloseTo(2, 2);
+    expect(Math.abs(after.left + q.x * k - mid.x)).toBeLessThanOrEqual(3);
+    expect(Math.abs(after.top + q.y * k - mid.y)).toBeLessThanOrEqual(3);
+  });
+
+  it('pinch repaints once after commit', async () => {
+    await open();
+    await expect.poll(rendered).toEqual([1, 2]);
+    // Let the first paints finish before counting.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const renders = countRenders();
+    try {
+      // A slow pinch: each pause is longer than the repaint wait.
+      const lift = await pinchOut({ x: 640, y: 450 }, { steps: 3, pause: 250 });
+      expect(renders.total()).toBe(0);
+      lift();
+
+      await expect.poll(() => stage().dataset.zoom).toBe('2');
+      await expect.poll(() => renders.counts.get(1) ?? 0).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      for (const n of renders.counts.values()) expect(n).toBeLessThanOrEqual(1);
+    } finally {
+      renders.restore();
+    }
+  });
+
+  it('two-finger touchmove is prevented, one-finger is not', async () => {
+    await open();
+    await expect.poll(rendered).toContain(1);
+    const el = stage();
+    const moved = (count: number): boolean => {
+      const touches = Array.from(
+        { length: count },
+        (_, i) =>
+          new Touch({
+            identifier: i + 1,
+            target: el,
+            clientX: 400 + i * 200,
+            clientY: 400,
+          }),
+      );
+
+      return el.dispatchEvent(
+        new TouchEvent('touchmove', {
+          touches,
+          targetTouches: touches,
+          changedTouches: touches,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    };
+
+    // dispatchEvent answers false when the default was prevented.
+    expect(moved(2)).toBe(false);
+    expect(moved(1)).toBe(true);
+  });
+
+  it('ctrl-wheel zooms around the pointer once per frame', async () => {
+    await open();
+    await expect.poll(rendered).toEqual([1, 2]);
+    const el = stage();
+    const at = { x: 640, y: 450 };
+    const before = currentPage().getBoundingClientRect();
+    const q = { x: at.x - before.left, y: at.y - before.top };
+    for (let i = 0; i < 5; i += 1) {
+      el.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: -100,
+          ctrlKey: true,
+          clientX: at.x,
+          clientY: at.y,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }
+
+    await expect.poll(() => Number(el.dataset.zoom)).toBeGreaterThan(1.6);
+    await frame();
+    await frame();
+    const after = currentPage().getBoundingClientRect();
+    const k = after.width / before.width;
+    expect(k).toBeCloseTo(Math.exp(0.5), 2);
+    expect(Math.abs(after.left + q.x * k - at.x)).toBeLessThanOrEqual(3);
+    expect(Math.abs(after.top + q.y * k - at.y)).toBeLessThanOrEqual(3);
   });
 
   it('outline jumps to its page', async () => {

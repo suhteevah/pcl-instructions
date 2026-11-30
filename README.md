@@ -35,7 +35,7 @@ From a release directory holding `module.yaml`, the binary
 entries (name them explicitly; an archive holding `./` is refused):
 
 ```bash
-prusa-connect module add github.com/suhteevah/pcl-instructions@0.1.1 -from <dir or .tar.gz> -approve
+prusa-connect module add github.com/suhteevah/pcl-instructions@0.1.2 -from <dir or .tar.gz> -approve
 ```
 
 Then restart the core so it reads the new declaration. Without `-approve` the
@@ -173,6 +173,12 @@ Built on Prusa Connect by Prusa Research a.s.
 Lucide icons, Tailwind CSS's generated styles and the Go dependencies) with
 each licence text. A build copies it into the bundle as
 `ui/THIRD_PARTY_NOTICES.md`.
+
+The four files under `migrations/` keep the `SPDX-License-Identifier:
+Apache-2.0` line they first shipped with. The host records each applied
+migration's checksum and refuses a module whose migration bytes change, so
+that line cannot be edited. They are offered under MIT like the rest of this
+repository, as well as Apache-2.0.
 
 ## Screenshots
 

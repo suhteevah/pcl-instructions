@@ -5,8 +5,11 @@
   finished page. When this component goes the canvas is emptied and pdf.js lets
   the page go, which is what keeps a 200-page manual inside a phone's memory.
 
-  A change of width (zoom, rotation) stretches the painted bitmap at once and
-  repaints after a short pause, so a pinch does not repaint every frame.
+  A change of width (a committed zoom, rotation) stretches the painted bitmap
+  at once and repaints after a short pause, so a run of ctrl-wheel notches
+  repaints once. A pinch never changes the width while the fingers are down
+  (the stage scales the pages with a transform), so it repaints once, after
+  the fingers lift.
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';

@@ -272,7 +272,7 @@
   },
   "info": {
     "title": "instructions",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "description": "The routes instructions serves. Every path is relative to the mount the host assigns, and the host serves this document rebased under it at \u003cmount\u003e/openapi.json. Every answer is JSON with snake_case fields and RFC 3339 times; a refusal is application/problem+json. The index of documents is shared by everyone. A reading position belongs to the person who saved it, and no route returns another person's."
   },
   "openapi": "3.1.0",
