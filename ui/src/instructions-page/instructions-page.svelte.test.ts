@@ -267,3 +267,36 @@ describe('goTo', () => {
     expect(at.told).toEqual(['popstate']);
   });
 });
+
+describe('cover thumbnails', () => {
+  it('a row with a chosen cover draws it from the storage route', async () => {
+    const covered = doc({
+      cover: { storage: 'local', path: 'parts/5/c9/built hook.png' },
+    });
+    await open({ [DOCUMENTS]: page1([covered, SHELF]) });
+
+    const thumb = page.getByRole('img', { name: 'Bike hook' });
+    await expect.element(thumb).toBeInTheDocument();
+    const img = thumb.element() as HTMLImageElement;
+    // The host's storage route, as the person: never inline data.
+    expect(img.getAttribute('src')).toBe(
+      '/api/v1/storages/local/content?path=parts%2F5%2Fc9%2Fbuilt%20hook.png',
+    );
+    expect(img.getAttribute('loading')).toBe('lazy');
+    // The box has its size before the image arrives.
+    const box = img.closest<HTMLElement>('[data-part="cover"]');
+    const rect = box?.getBoundingClientRect();
+    expect(rect?.width).toBeGreaterThan(0);
+    expect(rect?.width).toBe(rect?.height);
+  });
+
+  it('a row without a cover draws no picture at all', async () => {
+    await open({ [DOCUMENTS]: page1([HOOK, SHELF, LOOSE]) });
+
+    await expect
+      .element(page.getByRole('heading', { name: 'Garage / Bikes' }))
+      .toBeVisible();
+    expect(document.querySelectorAll('[data-part="cover"]')).toHaveLength(0);
+    expect(document.querySelectorAll('img')).toHaveLength(0);
+  });
+});

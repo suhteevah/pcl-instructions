@@ -22,6 +22,11 @@ type Doc struct {
 	Size          int64
 	SHA256        string
 	PartChangedAt time.Time
+	// CoverStorage and CoverPath name the picture a person chose in Parts to
+	// stand for the part, an image file of the same version. Both are empty
+	// when there is none.
+	CoverStorage string
+	CoverPath    string
 }
 
 // IndexedPart is what the index holds of a part: which version it read, and
@@ -131,10 +136,11 @@ func (s *Store) ReplacePart(ctx context.Context, partID int64, version int, chan
 
 	for _, d := range docs {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO docs
-			(part_id, file_name, part_name, folder_path, version, storage, path, size, sha256, part_changed_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			(part_id, file_name, part_name, folder_path, version, storage, path, size, sha256, part_changed_at,
+			 cover_storage, cover_path)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 			d.PartID, d.FileName, d.PartName, d.FolderPath, d.Version, d.Storage, d.Path, d.Size, d.SHA256,
-			format(d.PartChangedAt)); err != nil {
+			format(d.PartChangedAt), d.CoverStorage, d.CoverPath); err != nil {
 			return fmt.Errorf("replace part: %w", err)
 		}
 	}
@@ -219,8 +225,9 @@ func (s *Store) DropParts(ctx context.Context, partIDs []int64) (err error) {
 // docColumns and docOrder are what every listing of docs selects, and in what
 // order.
 const (
-	docColumns = `part_id, part_name, folder_path, version, file_name, storage, path, size, sha256, part_changed_at`
-	docOrder   = `folder_path, part_name, file_name, part_id`
+	docColumns = `part_id, part_name, folder_path, version, file_name, storage, path, size, sha256, part_changed_at,
+		cover_storage, cover_path`
+	docOrder = `folder_path, part_name, file_name, part_id`
 	// docMatch keeps the docs whose part name, folder path or file name holds
 	// the pattern in parameter $N.
 	docMatch = `(LOWER(part_name) LIKE LOWER($%[1]d) ESCAPE '\'
@@ -235,7 +242,7 @@ func scanDoc(rows *sql.Rows) (Doc, error) {
 	)
 
 	if err := rows.Scan(&d.PartID, &d.PartName, &d.FolderPath, &d.Version, &d.FileName, &d.Storage, &d.Path,
-		&d.Size, &d.SHA256, &at); err != nil {
+		&d.Size, &d.SHA256, &at, &d.CoverStorage, &d.CoverPath); err != nil {
 		return Doc{}, fmt.Errorf("list docs: %w", err)
 	}
 

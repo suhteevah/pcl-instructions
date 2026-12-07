@@ -18,6 +18,8 @@ var appliedMigrations = map[string]string{
 	"migrations/sqlite/20261129T150000_indexed_folder_path.sql":   "0d394e0974e06abff114c11c07504492e62b6d4a531f0106d9bed792b0963012",
 	"migrations/postgres/20261129T120000_instructions.sql":        "5f368b6ba23d4d5b4e3ac42eddbc5036c1c45bbe1eec14216dc16e6d12a02646",
 	"migrations/postgres/20261129T150000_indexed_folder_path.sql": "0d394e0974e06abff114c11c07504492e62b6d4a531f0106d9bed792b0963012",
+	"migrations/sqlite/20261207T120000_doc_cover.sql":             "7bd102c97b41207c4ff0dee5d6f883c812b47060af0a3530cb9f887b19865018",
+	"migrations/postgres/20261207T120000_doc_cover.sql":           "7bd102c97b41207c4ff0dee5d6f883c812b47060af0a3530cb9f887b19865018",
 }
 
 func TestAppliedMigrationsAreUnchanged(t *testing.T) {

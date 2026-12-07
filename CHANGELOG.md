@@ -7,6 +7,17 @@ Write the entry in the same change as the code. One bullet per behaviour a
 person outside this repository can observe: a route, a setting, a screen, a
 refusal. Name the route and the setting key, never a function or a file.
 
+## 0.1.3 - 2026-12-07
+
+### Added
+
+- "What you're making": a part whose cover was chosen in Parts shows that picture as a small thumbnail beside each of its PDFs on the Instructions page, and in the viewer's top bar, where a tap opens it larger. A part with no chosen cover shows no picture; there is no fallback to another file of the part.
+- `GET /documents` answers an optional `cover` (`storage`, `path`) on each document: the picture chosen as the part's cover in Parts, when it is a `.png`, `.jpg`, `.jpeg` or `.webp` file of the part's newest version. It is absent otherwise. The picture is read through the core's storage route, like the PDF.
+
+### Changed
+
+- The first `GET /documents` after the upgrade reads every part from Parts once more, so covers chosen earlier are picked up.
+
 ## 0.1.2 - 2026-11-29
 
 ### Fixed

@@ -371,7 +371,14 @@ type documentView struct {
 	Path       string    `json:"path"`
 	Size       int64     `json:"size"`
 	SHA256     string    `json:"sha256"`
+	Cover      *cover    `json:"cover,omitempty"`
 	Position   *position `json:"position,omitempty"`
+}
+
+// cover is the picture a person chose in Parts to stand for a document's part.
+type cover struct {
+	Storage string `json:"storage"`
+	Path    string `json:"path"`
 }
 
 // GET /documents?q=&offset=&limit=
@@ -416,6 +423,10 @@ func (s *server) documents(w http.ResponseWriter, r *http.Request, by string) er
 		view := documentView{
 			PartID: d.PartID, PartName: d.PartName, FolderPath: d.FolderPath, Version: d.Version,
 			FileName: d.FileName, Storage: d.Storage, Path: d.Path, Size: d.Size, SHA256: d.SHA256,
+		}
+
+		if d.CoverPath != "" {
+			view.Cover = &cover{Storage: d.CoverStorage, Path: d.CoverPath}
 		}
 
 		if p, ok := places[store.DocKey{PartID: d.PartID, FileName: d.FileName}]; ok {

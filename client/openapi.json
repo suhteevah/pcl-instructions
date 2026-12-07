@@ -179,6 +179,9 @@
             "type": "string",
             "description": "The file's SHA-256, hex."
           },
+          "cover": {
+            "$ref": "#/components/schemas/Cover"
+          },
           "position": {
             "$ref": "#/components/schemas/Position"
           }
@@ -193,6 +196,24 @@
           "path",
           "size",
           "sha256"
+        ]
+      },
+      "Cover": {
+        "type": "object",
+        "description": "The picture a person chose in Parts to stand for the document's part: an image file (.png, .jpg, .jpeg or .webp) of the part's newest version, read through the host's storage route like the PDF. Absent when nobody chose one, or the choice is not such an image; there is no fallback to another file.",
+        "properties": {
+          "storage": {
+            "type": "string",
+            "description": "Which storage Parts keeps the image in."
+          },
+          "path": {
+            "type": "string",
+            "description": "The image's path in that storage."
+          }
+        },
+        "required": [
+          "storage",
+          "path"
         ]
       },
       "Documents": {
@@ -272,7 +293,7 @@
   },
   "info": {
     "title": "instructions",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "description": "The routes instructions serves. Every path is relative to the mount the host assigns, and the host serves this document rebased under it at \u003cmount\u003e/openapi.json. Every answer is JSON with snake_case fields and RFC 3339 times; a refusal is application/problem+json. The index of documents is shared by everyone. A reading position belongs to the person who saved it, and no route returns another person's."
   },
   "openapi": "3.1.0",

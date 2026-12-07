@@ -86,6 +86,10 @@ type PartDetail struct {
 	Dir      string    `json:"dir"`
 	Storage  string    `json:"storage"`
 	Versions []Version `json:"versions"`
+	// Cover is the path of the file a person chose to stand for the part, and
+	// empty when nobody chose one (Parts then picks a picture itself, which
+	// this module ignores).
+	Cover string `json:"cover,omitempty"`
 }
 
 // Newest is the version with the highest number, and false for a part with none.

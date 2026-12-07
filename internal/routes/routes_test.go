@@ -195,16 +195,20 @@ type position struct {
 }
 
 type document struct {
-	PartID     int64     `json:"part_id"`
-	PartName   string    `json:"part_name"`
-	FolderPath string    `json:"folder_path"`
-	Version    int       `json:"version"`
-	FileName   string    `json:"file_name"`
-	Storage    string    `json:"storage"`
-	Path       string    `json:"path"`
-	Size       int64     `json:"size"`
-	SHA256     string    `json:"sha256"`
-	Position   *position `json:"position"`
+	PartID     int64  `json:"part_id"`
+	PartName   string `json:"part_name"`
+	FolderPath string `json:"folder_path"`
+	Version    int    `json:"version"`
+	FileName   string `json:"file_name"`
+	Storage    string `json:"storage"`
+	Path       string `json:"path"`
+	Size       int64  `json:"size"`
+	SHA256     string `json:"sha256"`
+	Cover      *struct {
+		Storage string `json:"storage"`
+		Path    string `json:"path"`
+	} `json:"cover"`
+	Position *position `json:"position"`
 }
 
 type documents struct {
@@ -862,5 +866,47 @@ func TestAFailedSyncIsNotReused(t *testing.T) {
 
 	if got := h.src.partsCalls.Load(); got != 2 {
 		t.Fatalf("made %d listings, want 2", got)
+	}
+}
+
+func TestDocumentsCarryTheChosenCoverOnly(t *testing.T) {
+	h := newHarness(t)
+
+	// Part 2 has a chosen image cover; part 3 holds an image nobody chose.
+	d := h.src.details[2]
+	d.Versions[0].Files = append(d.Versions[0].Files, parts.File{
+		Name: "built.png", Storage: "local", Path: "parts/2/w/built.png", Size: 5, SHA256: "cd",
+	})
+	d.Cover = "parts/2/w/built.png"
+	h.src.details[2] = d
+
+	e := h.src.details[3]
+	e.Versions[0].Files = append(e.Versions[0].Files, parts.File{
+		Name: "photo.jpg", Storage: "local", Path: "parts/3/w/photo.jpg", Size: 5, SHA256: "ef",
+	})
+	h.src.details[3] = e
+
+	got := h.documents(t, "user:alice", "")
+	if len(got.Documents) != 4 {
+		t.Fatalf("%d documents", len(got.Documents))
+	}
+
+	for _, doc := range got.Documents {
+		switch doc.PartID {
+		case 2:
+			if doc.Cover == nil || doc.Cover.Storage != "local" || doc.Cover.Path != "parts/2/w/built.png" {
+				t.Fatalf("%s: cover %+v", doc.FileName, doc.Cover)
+			}
+		default:
+			if doc.Cover != nil {
+				t.Fatalf("part %d has cover %+v nobody chose", doc.PartID, doc.Cover)
+			}
+		}
+	}
+
+	// The field is left out, not sent empty, when there is no cover.
+	_, raw := h.do(t, "user:alice", http.MethodGet, "/documents?q=leveling", "")
+	if strings.Contains(string(raw), `"cover"`) {
+		t.Fatalf("a document with no cover sent the field: %s", raw)
 	}
 }

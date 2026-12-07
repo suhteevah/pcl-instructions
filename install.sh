@@ -35,7 +35,7 @@ CHECKOUT=${CHECKOUT:-$HERE/../prusa-connect}
 
 NAME=instructions
 MODULE=github.com/suhteevah/pcl-instructions
-VERSION=0.1.2
+VERSION=0.1.3
 
 # Everything this writes goes under the checkout's bin/, which is ignored, and
 # that is where a build artefact belongs. The demo keeps its records in demo/

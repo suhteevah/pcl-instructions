@@ -480,3 +480,111 @@ func TestSyncPoolStopsOnAReadThatFails(t *testing.T) {
 		}
 	})
 }
+
+// coverOfDoc syncs and answers the one doc of part 1, failing unless there is
+// exactly one.
+func coverOfDoc(t *testing.T, s *store.Store, src *fakeSource) store.Doc {
+	t.Helper()
+
+	visible, err := Sync(context.Background(), src, s, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	docs, _, err := s.Docs(context.Background(), visible, "", 0, 10)
+	if err != nil || len(docs) != 1 {
+		t.Fatalf("docs %+v, %v", docs, err)
+	}
+
+	return docs[0]
+}
+
+func TestSyncKeepsAChosenImageCover(t *testing.T) {
+	for _, name := range []string{"finished.png", "Finished.JPG", "a.jpeg", "b.webp"} {
+		t.Run(name, func(t *testing.T) {
+			eachEngine(t, func(t *testing.T, s *store.Store) {
+				src := newSource()
+				src.put(1, 0, "Lamp", t0, Version{Number: 1, Files: []File{
+					file(1, "aaa", "Manual.pdf"), file(1, "aaa", "body.3mf"), file(1, "ccc", name),
+				}})
+				src.parts[1].Cover = "parts/1/ccc/" + name
+
+				d := coverOfDoc(t, s, src)
+				if d.CoverStorage != "local" || d.CoverPath != "parts/1/ccc/"+name {
+					t.Fatalf("cover %q %q", d.CoverStorage, d.CoverPath)
+				}
+			})
+		})
+	}
+}
+
+func TestSyncIgnoresAChosenCoverThatIsNotAnImage(t *testing.T) {
+	for _, name := range []string{"body.3mf", "body.gcode", "body.bgcode", "Manual.pdf"} {
+		t.Run(name, func(t *testing.T) {
+			eachEngine(t, func(t *testing.T, s *store.Store) {
+				src := newSource()
+				files := []File{file(1, "aaa", "Manual.pdf"), file(1, "aaa", "photo.png")}
+				if name != "Manual.pdf" {
+					files = append(files, file(1, "aaa", name))
+				}
+
+				src.put(1, 0, "Lamp", t0, Version{Number: 1, Files: files})
+				src.parts[1].Cover = "parts/1/aaa/" + name
+
+				if d := coverOfDoc(t, s, src); d.CoverStorage != "" || d.CoverPath != "" {
+					t.Fatalf("a %s cover was kept: %q %q", name, d.CoverStorage, d.CoverPath)
+				}
+			})
+		})
+	}
+}
+
+func TestSyncHasNoCoverWhenNoneWasChosen(t *testing.T) {
+	eachEngine(t, func(t *testing.T, s *store.Store) {
+		src := newSource()
+		// Image files are there, but nobody chose one: Parts would fall back to
+		// the first of them, and this module must not.
+		src.put(1, 0, "Lamp", t0, Version{Number: 1, Files: []File{
+			file(1, "aaa", "photo.png"), file(1, "aaa", "Manual.pdf"), file(1, "aaa", "shot.jpg"),
+		}})
+
+		if d := coverOfDoc(t, s, src); d.CoverStorage != "" || d.CoverPath != "" {
+			t.Fatalf("cover %q %q with none chosen", d.CoverStorage, d.CoverPath)
+		}
+	})
+}
+
+func TestSyncDropsACoverNotInTheNewestVersion(t *testing.T) {
+	eachEngine(t, func(t *testing.T, s *store.Store) {
+		src := newSource()
+		src.put(1, 0, "Lamp", t0,
+			Version{Number: 1, Files: []File{file(1, "aaa", "old.png")}},
+			Version{Number: 2, Files: []File{file(1, "bbb", "Manual.pdf")}})
+		src.parts[1].Cover = "parts/1/aaa/old.png"
+
+		if d := coverOfDoc(t, s, src); d.CoverPath != "" {
+			t.Fatalf("cover %q from an older version", d.CoverPath)
+		}
+	})
+}
+
+func TestSyncPicksUpACoverChosenLater(t *testing.T) {
+	eachEngine(t, func(t *testing.T, s *store.Store) {
+		src := newSource()
+		src.put(1, 0, "Lamp", t0, Version{Number: 1, Files: []File{
+			file(1, "aaa", "Manual.pdf"), file(1, "aaa", "photo.png"),
+		}})
+
+		if d := coverOfDoc(t, s, src); d.CoverPath != "" {
+			t.Fatalf("cover %q before one was chosen", d.CoverPath)
+		}
+
+		// Choosing a cover changes the part, and that is what makes it read again.
+		src.parts[1].Cover = "parts/1/aaa/photo.png"
+		src.changed[1] = t0.Add(time.Minute)
+
+		if d := coverOfDoc(t, s, src); d.CoverPath != "parts/1/aaa/photo.png" {
+			t.Fatalf("cover %q after one was chosen", d.CoverPath)
+		}
+	})
+}

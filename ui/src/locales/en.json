@@ -32,6 +32,8 @@
   "instructions.viewer.broken": "This PDF couldn't be opened",
   "instructions.viewer.redirect": "This storage's files can't be shown here",
   "instructions.viewer.missing": "This PDF is no longer in Parts",
+  "instructions.viewer.coverTitle": "What you're making",
+  "instructions.viewer.coverOpen": "What you're making: {name}. Show it larger",
   "error.instructions/PARTS_UNAVAILABLE": "Parts is not available",
   "instructions.card.continue.name": "Continue reading",
   "instructions.card.continue.empty": "Nothing read yet",

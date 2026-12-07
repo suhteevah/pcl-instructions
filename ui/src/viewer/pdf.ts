@@ -55,13 +55,8 @@ export type Fetched =
   | { readonly kind: 'bytes'; readonly data: ArrayBuffer }
   | { readonly kind: 'redirect' };
 
-/** The address a download link points at. The core answers an attachment. */
-export const contentUrl = (
-  host: ModuleHost,
-  storage: string,
-  path: string,
-): string =>
-  `${host.client.url}/api/v1/storages/${encodeURIComponent(storage)}/content?path=${encodeURIComponent(path)}`;
+// The address a download link points at; the list's cover pictures use it too.
+export { contentUrl } from '../storage';
 
 const isRedirect = (response: Response): boolean =>
   response.redirected ||

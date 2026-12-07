@@ -617,3 +617,43 @@ describe('viewer', () => {
     await expect.poll(rendered).toContain(3);
   });
 });
+
+describe('viewer cover', () => {
+  const COVERED = {
+    ...HOOK,
+    cover: { storage: 'local', path: 'parts/5/c9/built.png' },
+  };
+
+  it('shows the chosen cover in the bar and enlarges it on a tap', async () => {
+    await open({ [DOCUMENTS]: listing(COVERED) });
+
+    const button = page.getByRole('button', {
+      name: "What you're making: Bike hook. Show it larger",
+    });
+    await expect.element(button).toBeVisible();
+    const thumb = button.element().querySelector('img');
+    expect(thumb?.getAttribute('src')).toBe(
+      '/api/v1/storages/local/content?path=parts%2F5%2Fc9%2Fbuilt.png',
+    );
+    expect(thumb?.getAttribute('alt')).toBe('Bike hook');
+
+    await userEvent.click(button);
+    const dialog = page.getByRole('dialog');
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog.getByText("What you're making")).toBeVisible();
+    await expect
+      .element(dialog.getByRole('img', { name: 'Bike hook' }))
+      .toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  it('draws no cover when the part has none', async () => {
+    await open();
+
+    await expect.element(indicator()).toBeVisible();
+    expect(document.querySelector('[data-part="cover-button"]')).toBeNull();
+    expect(document.querySelector('[data-part="cover"]')).toBeNull();
+  });
+});

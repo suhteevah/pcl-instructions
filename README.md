@@ -35,7 +35,7 @@ From a release directory holding `module.yaml`, the binary
 entries (name them explicitly; an archive holding `./` is refused):
 
 ```bash
-prusa-connect module add github.com/suhteevah/pcl-instructions@0.1.2 -from <dir or .tar.gz> -approve
+prusa-connect module add github.com/suhteevah/pcl-instructions@0.1.3 -from <dir or .tar.gz> -approve
 ```
 
 Then restart the core so it reads the new declaration. Without `-approve` the

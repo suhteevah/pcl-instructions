@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -212,6 +213,7 @@ func docsOf(d PartDetail, folderPath string, changed time.Time) (int, []store.Do
 	}
 
 	docs := make([]store.Doc, 0, len(pdfs))
+	cover, hasCover := coverOf(d, newest)
 
 	for _, f := range pdfs {
 		key := f.Name
@@ -219,11 +221,53 @@ func docsOf(d PartDetail, folderPath string, changed time.Time) (int, []store.Do
 			key = path.Base(path.Dir(f.Path)) + "/" + f.Name
 		}
 
-		docs = append(docs, store.Doc{
+		doc := store.Doc{
 			PartID: d.ID, PartName: d.Name, FolderPath: folderPath, Version: newest.Number, FileName: key,
 			Storage: f.Storage, Path: f.Path, Size: f.Size, SHA256: f.SHA256, PartChangedAt: changed,
-		})
+		}
+		if hasCover {
+			doc.CoverStorage, doc.CoverPath = cover.Storage, cover.Path
+		}
+
+		docs = append(docs, doc)
 	}
 
 	return newest.Number, docs
+}
+
+// coverExtensions are the image files a browser draws as they are, and so the
+// only covers shown.
+var coverExtensions = []string{".png", ".jpg", ".jpeg", ".webp"}
+
+// coverOf is the file a person chose in Parts to stand for the part, when it is
+// an image file of the newest version. There is no fallback: no chosen cover,
+// a chosen print file or a cover no longer in the newest version is none, so a
+// part never shows a picture nobody picked for it.
+func coverOf(d PartDetail, newest Version) (File, bool) {
+	if d.Cover == "" {
+		slog.Debug("parts: no cover chosen", "part", d.ID)
+
+		return File{}, false
+	}
+
+	for _, f := range newest.Files {
+		if f.Path != d.Cover {
+			continue
+		}
+
+		if !slices.Contains(coverExtensions, strings.ToLower(path.Ext(f.Name))) {
+			slog.Debug("parts: chosen cover is not an image, not shown", "part", d.ID, "cover", d.Cover)
+
+			return File{}, false
+		}
+
+		slog.Debug("parts: cover chosen", "part", d.ID, "cover", d.Cover, "storage", f.Storage)
+
+		return f, true
+	}
+
+	slog.Debug("parts: chosen cover is not in the newest version, not shown", "part", d.ID, "cover", d.Cover,
+		"version", newest.Number)
+
+	return File{}, false
 }

@@ -137,7 +137,15 @@ export interface components {
             size: number;
             /** @description The file's SHA-256, hex. */
             sha256: string;
+            cover?: components["schemas"]["Cover"];
             position?: components["schemas"]["Position"];
+        };
+        /** @description The picture a person chose in Parts to stand for the document's part: an image file (.png, .jpg, .jpeg or .webp) of the part's newest version, read through the host's storage route like the PDF. Absent when nobody chose one, or the choice is not such an image; there is no fallback to another file. */
+        Cover: {
+            /** @description Which storage Parts keeps the image in. */
+            storage: string;
+            /** @description The image's path in that storage. */
+            path: string;
         };
         /** @description A page of documents. */
         Documents: {
